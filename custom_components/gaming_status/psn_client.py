@@ -92,8 +92,8 @@ class PsnClient:
                     raise NetworkError(f"PSN returned HTTP {resp.status} for {url}")
                 try:
                     body = await resp.json(content_type=None)
-                except (ValueError, aiohttp.ContentTypeError):
-                    body = {}
+                except (ValueError, aiohttp.ContentTypeError) as err:
+                    raise MalformedResponseError(f"Unexpected response body from PSN ({url}): {err}") from err
                 return resp.status, (body or {})
         except aiohttp.ClientError as err:
             raise NetworkError(f"Error communicating with PSN ({url}): {err}") from err

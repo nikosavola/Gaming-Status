@@ -36,7 +36,10 @@ class SteamClient:
         try:
             async with self._session.get(url, params=query, timeout=_TIMEOUT) as resp:
                 if resp.status == 429:
-                    raise RateLimitedError(f"Steam rate-limited {path}")
+                    retry_after_header = resp.headers.get("Retry-After")
+                    retry_after = float(retry_after_header) if retry_after_header else None
+                    self._rate_limiter.notify_rate_limited(retry_after)
+                    raise RateLimitedError(f"Steam rate-limited {path}", retry_after=retry_after)
                 if resp.status in (401, 403):
                     raise AuthError(f"Steam rejected the API key calling {path}")
                 if resp.status != 200:
@@ -103,12 +106,6 @@ class SteamClient:
                 "available for the API key's own account), not an invalid key.",
                 steamid64, appid,
             )
-            return []
-        except NetworkError:
-            # Steam returns a non-200 for "this game has no achievements
-            # schema" as well as real failures -- treat as "no achievements"
-            # rather than propagating a spurious error for the common case
-            # of a game with no achievement support at all.
             return []
 
         playerstats = (data or {}).get("playerstats") or {}
