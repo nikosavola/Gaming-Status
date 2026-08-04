@@ -5,7 +5,8 @@ import os
 import json
 import logging
 import asyncio
-from datetime import timedelta
+import shutil
+from datetime import datetime, timedelta
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -50,13 +51,18 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry):
 
         if os.path.exists(file_path):
             def read_legacy_file():
-                try:
-                    with open(file_path, "r", encoding="utf-8") as f:
-                        return json.load(f)
-                except Exception:
-                    return {}
+                with open(file_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
 
-            old_data = await hass.async_add_executor_job(read_legacy_file)
+            try:
+                old_data = await hass.async_add_executor_job(read_legacy_file)
+            except Exception as e:
+                _LOGGER.error(
+                    "Gaming Status: failed to read/parse legacy %s during migration (%s); "
+                    "aborting migration to avoid data loss, legacy file left in place",
+                    file_path, e,
+                )
+                return False
 
             # 1. Map Global Settings (Handling both old uppercase and newer lowercase formats)
             global_settings = old_data.get("global_settings", old_data.get("GLOBAL_SETTINGS", {}))
@@ -86,9 +92,14 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry):
             _migrate_complex("title_cleanups", OPT_TITLE_CLEANUPS)
             _migrate_complex("global_exclusions", OPT_GLOBAL_EXCLUSIONS)
 
-            # Optional: Delete the old file so it doesn't clutter the user's config folder
+            # Optional: Back up, then delete the old file so it doesn't clutter the user's config folder
+            def backup_and_remove_legacy_file():
+                backup_path = f"{file_path}.{datetime.now().strftime('%Y%m%d%H%M%S')}.bak"
+                shutil.copy2(file_path, backup_path)
+                os.remove(file_path)
+
             try:
-                await hass.async_add_executor_job(os.remove, file_path)
+                await hass.async_add_executor_job(backup_and_remove_legacy_file)
             except OSError:
                 pass
 
