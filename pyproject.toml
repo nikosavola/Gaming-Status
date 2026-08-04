@@ -1,0 +1,68 @@
+[tool.ruff]
+target-version = "py312"
+# This is a Home Assistant custom_component; there was no prior formatting or
+# linting in CI (flake8 only checked for E9/F63/F7/F82 syntax errors). This
+# config introduces `ruff check` and `ruff format --check` without rewriting
+# large parts of the codebase to satisfy a stricter rule set than the code
+# was ever written against.
+
+[tool.ruff.lint]
+# Ruff's default rule set: pyflakes (F) plus the pycodestyle error codes that
+# matter most (E4 import placement, E7 statement structure, E9 syntax
+# errors). Deliberately not "ALL" - this repo has no lint history, so start
+# with a sane baseline and tighten later rather than drown day one in noise.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Pre-existing issues as of the introduction of `ruff check`, called out
+# per-file instead of fixed blind in this branch. Follow-up cleanup can
+# remove these entries as each file is addressed:
+#   config_flow.py: duplicate re-import block for ~17 const.py names further
+#     down the file (F401 unused-import / F811 redefinition) plus one
+#     legitimately unused utils import.
+#   notifier.py: one f-string with no interpolation (F541) and one unused
+#     exception-binding variable (F841).
+#   sensor.py: `from .const import (...)` etc. placed after a module-level
+#     logger assignment (E402), and one bare `except:` (E722).
+#   utils.py: one unused `PIL.Image` import (F401).
+"custom_components/gaming_status/config_flow.py" = ["F401", "F811"]
+"custom_components/gaming_status/notifier.py" = ["F541", "F841"]
+"custom_components/gaming_status/sensor.py" = ["E402", "E722"]
+"custom_components/gaming_status/utils.py" = ["F401"]
+
+[tool.mypy]
+python_version = "3.12"
+# homeassistant, voluptuous, aiohttp, nextcord, etc. aren't installed in CI
+# (they're supplied by the Home Assistant runtime, not this repo's own
+# dependencies), so there are no stubs/py.typed packages to check against.
+ignore_missing_imports = true
+# Lenient starting mode: don't require every module-level mutable to carry
+# an explicit annotation, and don't treat `x: str = None` as an error. This
+# codebase predates type checking entirely; both are extremely common in
+# untyped-by-convention code and are not worth a mass edit just to turn CI
+# green.
+implicit_optional = true
+disable_error_code = ["var-annotated"]
+
+# Pre-existing type inconsistencies isolated to the modules that have them,
+# rather than relaxed globally. Each of these represents real (mostly
+# harmless) mismatches - e.g. notifier.py's per-platform payload dict mixing
+# str/int/list/dict values under one loosely-typed structure, or
+# `homeassistant.helpers.config_entry_flow`/voluptuous patterns mypy can't
+# see without HA's own stubs - that predate this config and are left for
+# follow-up rather than fixed as a side effect of adding CI.
+[[tool.mypy.overrides]]
+module = "gaming_status.notifier"
+disable_error_code = ["assignment", "arg-type"]
+
+[[tool.mypy.overrides]]
+module = "gaming_status.sensor"
+disable_error_code = ["index"]
+
+[[tool.mypy.overrides]]
+module = "gaming_status.device"
+disable_error_code = ["index"]
+
+[[tool.mypy.overrides]]
+module = "gaming_status.config_flow"
+disable_error_code = ["call-arg", "union-attr", "assignment"]
