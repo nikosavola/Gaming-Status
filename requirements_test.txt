@@ -1,0 +1,16 @@
+# Test-only dependencies for custom_components/gaming_status.
+#
+# Deliberately NOT including pytest-homeassistant-custom-component (which
+# pulls in the full `homeassistant` package and its large dependency tree):
+# the modules covered by this initial test slice (rate_limiter.py,
+# steam_client.py, platform_exceptions.py, const.py) import nothing from
+# `homeassistant` -- only custom_components/gaming_status/__init__.py does,
+# and it is not exercised here. See tests/conftest.py for how these modules
+# are imported in isolation from the rest of the integration. Revisit this
+# choice (and add pytest-homeassistant-custom-component) once tests need to
+# exercise modules that actually touch a real `hass` instance (config_flow.py,
+# sensor.py, __init__.py, etc.).
+
+pytest>=8.0
+pytest-asyncio>=0.23
+aiohttp>=3.9

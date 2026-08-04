@@ -1,3 +1,8 @@
 /.DS_Store
 .DS_Store
 /psd
+
+# Python / pytest
+__pycache__/
+*.pyc
+.pytest_cache/
