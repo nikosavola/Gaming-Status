@@ -580,51 +580,53 @@ class GamingNotifier:
                     else st_rule.get("weekday_minutes", 120)
                 )
                 
+                today_minutes = None
                 try:
                     raw_hours = master_state.attributes.get("total_daily_hours", 0)
                     if raw_hours is None: raw_hours = 0
                     today_minutes = int(float(raw_hours) * 60)
                 except (ValueError, TypeError):
-                    continue
+                    _LOGGER.warning("Gaming Status: could not parse total_daily_hours %r for %s, skipping screen time check", master_state.attributes.get("total_daily_hours"), player_name)
 
-                if today_minutes >= limit:
-                    if is_playing:
-                        overage = max(0, today_minutes - limit)
-                        last_notified_overage = self._triggered_parental_events.get(st_key)
+                if today_minutes is not None:
+                    if today_minutes >= limit:
+                        if is_playing:
+                            overage = max(0, today_minutes - limit)
+                            last_notified_overage = self._triggered_parental_events.get(st_key)
 
-                        should_notify = False
-                        if last_notified_overage is None:
-                            should_notify = True
-                        elif st_repeat > 0 and (overage - last_notified_overage) >= st_repeat:
-                            should_notify = True
+                            should_notify = False
+                            if last_notified_overage is None:
+                                should_notify = True
+                            elif st_repeat > 0 and (overage - last_notified_overage) >= st_repeat:
+                                should_notify = True
 
-                        if should_notify:
-                            if overage > 0:
-                                msg = f"❗️ {player_name} has exceeded the {limit}-minute screen time limit by {overage} minutes ({today_minutes} minutes total)."
-                            else:
-                                msg = f"❗️ {player_name} has reached the {limit}-minute screen time limit."
+                            if should_notify:
+                                if overage > 0:
+                                    msg = f"❗️ {player_name} has exceeded the {limit}-minute screen time limit by {overage} minutes ({today_minutes} minutes total)."
+                                else:
+                                    msg = f"❗️ {player_name} has reached the {limit}-minute screen time limit."
 
-                            current_game = master_state.state if is_playing else None
-                            parental_image = None
-                            if current_game and self._cached_notify_artwork != "none":
-                                raw_url = master_state.attributes.get(self._cached_notify_artwork)
-                                if not raw_url:
-                                    raw_url = master_state.attributes.get("game_cover_art") or master_state.attributes.get("cached_game_cover")
-                                parental_image = await self._make_external_url(raw_url, current_game)
+                                current_game = master_state.state if is_playing else None
+                                parental_image = None
+                                if current_game and self._cached_notify_artwork != "none":
+                                    raw_url = master_state.attributes.get(self._cached_notify_artwork)
+                                    if not raw_url:
+                                        raw_url = master_state.attributes.get("game_cover_art") or master_state.attributes.get("cached_game_cover")
+                                    parental_image = await self._make_external_url(raw_url, current_game)
 
-                            action = st_rule.get("action", "none")
-                            if not action or action == "none":
-                                action = fallback_dests
+                                action = st_rule.get("action", "none")
+                                if not action or action == "none":
+                                    action = fallback_dests
 
-                            if await self._fire_parental_action(
-                                player_name, action, msg,
-                                game_title=current_game,
-                                image_url=parental_image,
-                                state_obj=master_state,
-                            ):
-                                self._triggered_parental_events[st_key] = overage
-                else:
-                    self._triggered_parental_events.pop(st_key, None)
+                                if await self._fire_parental_action(
+                                    player_name, action, msg,
+                                    game_title=current_game,
+                                    image_url=parental_image,
+                                    state_obj=master_state,
+                                ):
+                                    self._triggered_parental_events[st_key] = overage
+                    else:
+                        self._triggered_parental_events.pop(st_key, None)
 
             # --- CURFEW ---
             cf_rule = rules.get("curfew", {})
