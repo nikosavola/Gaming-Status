@@ -500,6 +500,12 @@ async def fetch_game_rating(hass, game_name, platform=None, platform_context=Non
 
     if ENABLE_NATIVE_RATINGS and platform and platform_context:
         native = await _fetch_native_rating(hass, platform, platform_context)
+        if native is _NATIVE_RATING_LOOKUP_FAILED:
+            return {
+                "esrb": None, "pegi": None, "age_floor": None,
+                "descriptors": [], "unrated": True, "source": None,
+                "checked_at": time.time(),
+            }
         if native is not None:
             native["checked_at"] = time.time()
             RATING_CACHE[cache_key] = native
@@ -715,12 +721,17 @@ def _get_psn_client(hass, npsso: str):
 
 _STEAM_ESRB_AGE_FLOOR = {"e": 0, "e10": 10, "e10+": 10, "t": 13, "m": 17, "ao": 18}
 
+_NATIVE_RATING_LOOKUP_FAILED = object()
+
 
 async def _fetch_native_rating(hass, platform, platform_context):
     """Tries a platform-native rating source. Returns a rating dict in the
-    same shape fetch_game_rating returns (and caches), or None if
-    unavailable/the lookup fails -- callers report "unrated" in that case
-    (no third-party fallback). Never raises."""
+    same shape fetch_game_rating returns (and caches), None if the platform
+    genuinely has no rating data to give, or _NATIVE_RATING_LOOKUP_FAILED if
+    the attempt itself failed (network error, timeout, malformed response) --
+    callers report "unrated" for both, but only cache the None case, since a
+    failed attempt says nothing about whether a rating actually exists. Never
+    raises."""
     try:
         if platform == "xbox":
             min_age = platform_context.get("min_age")
@@ -782,7 +793,7 @@ async def _fetch_native_rating(hass, platform, platform_context):
             }
     except Exception as e:
         _LOGGER.debug("[Gaming Status] Native rating lookup failed for platform=%s: %s", platform, e)
-        return None
+        return _NATIVE_RATING_LOOKUP_FAILED
     return None
 
 
