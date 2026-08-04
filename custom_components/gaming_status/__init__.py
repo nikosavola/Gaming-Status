@@ -311,11 +311,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await hass.data[DOMAIN]["notifier"].async_stop()
         except Exception as e:
             _LOGGER.error("Gaming Status failed to stop notifier cleanly: %s", e)
-        
+        hass.data[DOMAIN].pop("notifier", None)
+
     if "discord_bot" in hass.data.get(DOMAIN, {}):
         try:
             await hass.data[DOMAIN]["discord_bot"].close()
         except Exception as e:
             _LOGGER.error("Gaming Status failed to close Discord bot cleanly: %s", e)
+        hass.data[DOMAIN].pop("discord_bot", None)
 
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
